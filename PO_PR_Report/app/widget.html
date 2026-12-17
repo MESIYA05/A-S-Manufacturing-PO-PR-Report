@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <h1>Purchase Orders &amp; Receives Dashboard</h1>
+  <div><h1>Purchase Orders &amp; Receives</h1><p>Procurement overview · live from Zoho Creator</p></div>
   <div class="filters">
     <select id="fVendor"><option value="">All vendors</option></select>
     <select id="fStatus"><option value="">All statuses</option><option>Not Received</option><option>Partially Received</option><option>Received</option></select>
@@ -22,16 +22,16 @@
 <div id="dashboard" style="display:none">
   <section class="kpis" id="kpis"></section>
   <section class="grid">
-    <div class="card"><h3>PO status</h3><div id="chStatus"></div></div>
-    <div class="card"><h3>Receives by warehouse</h3><div id="chWh"></div></div>
-    <div class="card"><h3>Overall fulfilment</h3><div id="chRadial"></div></div>
-    <div class="card w2"><h3>Monthly trend – PO value vs received value</h3><div id="chMonthLine"></div></div>
-    <div class="card"><h3>Monthly PO &amp; PR count</h3><div id="chMonthCnt"></div></div>
-    <div class="card w2"><h3>Top vendors by PO value</h3><div id="chVendor"></div></div>
-    <div class="card"><h3>Vendor fulfilment %</h3><div id="chVendorFul"></div></div>
-    <div class="card w3"><h3>Ordered vs received qty by product</h3><div id="chProd"></div></div>
-    <div class="card w2"><h3>Overdue / pending POs</h3><div class="scroll"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
-    <div class="card w2"><h3>Recent purchase receives</h3><div class="scroll"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card c4"><h3><i>◔</i>PO status</h3><div id="chStatus"></div></div>
+    <div class="card c4"><h3><i>◔</i>Receives by warehouse</h3><div id="chWh"></div></div>
+    <div class="card c4"><h3><i>◎</i>Overall fulfilment</h3><div id="chRadial"></div></div>
+    <div class="card c8"><h3><i>↗</i>Monthly trend – PO value vs received value</h3><div id="chMonthLine"></div></div>
+    <div class="card c4"><h3><i>▤</i>Monthly PO &amp; PR count</h3><div id="chMonthCnt"></div></div>
+    <div class="card c6"><h3><i>▥</i>Top vendors by PO value</h3><div id="chVendor"></div></div>
+    <div class="card c6"><h3><i>▥</i>Vendor fulfilment %</h3><div id="chVendorFul"></div></div>
+    <div class="card c12"><h3><i>▦</i>Ordered vs received qty by product</h3><div id="chProd"></div></div>
+    <div class="card c6"><h3><i>⚠</i>Overdue / pending POs</h3><div class="scroll"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card c6"><h3><i>✔</i>Recent purchase receives</h3><div class="scroll"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
   </section>
 </div>
 <script src="./script.js"></script>

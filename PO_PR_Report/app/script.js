@@ -72,16 +72,18 @@ async function load(){
 /* ---------- join PO + PR ---------- */
 function build(po, poLine, pr, prLine){
 	var linesByPO = {}, prByPO = {}, prLinesByPR = {};
-	poLine.forEach(function(l){ (linesByPO[lid(l.Purchase_Order)] = linesByPO[lid(l.Purchase_Order)] || []).push(l); });
-	pr.forEach(function(r){ (prByPO[lid(r.Purchase_Order_No)] = prByPO[lid(r.Purchase_Order_No)] || []).push(r); });
-	prLine.forEach(function(l){ (prLinesByPR[lid(l.Purchase_Receive)] = prLinesByPR[lid(l.Purchase_Receive)] || []).push(l); });
+	function put(map,key,val){ if(key){ (map[key]=map[key]||[]).push(val); } }
+	poLine.forEach(function(l){ put(linesByPO,lid(l.Purchase_Order),l); var d=txt(l.Purchase_Order); if(d && d!==lid(l.Purchase_Order)) put(linesByPO,"n:"+d,l); });
+	pr.forEach(function(r){ put(prByPO,lid(r.Purchase_Order_No),r); var d=txt(r.Purchase_Order_No); if(d && d!==lid(r.Purchase_Order_No)) put(prByPO,"n:"+d,r); });
+	prLine.forEach(function(l){ put(prLinesByPR,lid(l.Purchase_Receive),l); var d=txt(l.Purchase_Receive); if(d && d!==lid(l.Purchase_Receive)) put(prLinesByPR,"n:"+d,l); });
+	function pick(map,id,name){ var a=map[id]; return (a&&a.length)?a:(map["n:"+name]||[]); }
 	var today = new Date(); today.setHours(0,0,0,0);
 	PRS = [];
 	MODEL = po.map(function(p){
 		var vendor = txt(p.Vendor_Name) || "Unknown Vendor";
-		var lines = (linesByPO[p.ID]||[]).map(function(l){ return {product:txt(l.Product),qty:num(l.Order_Qty),recv:0}; });
-		var prs = (prByPO[p.ID]||[]).map(function(r){
-			var rl = (prLinesByPR[r.ID]||[]).map(function(x){ return {product:txt(x.Product),rec:num(x.Received_Qty)}; });
+		var lines = pick(linesByPO,p.ID,txt(p.PO_Number)).map(function(l){ return {product:txt(l.Product),qty:num(l.Order_Qty),recv:0}; });
+		var prs = pick(prByPO,p.ID,txt(p.PO_Number)).map(function(r){
+			var rl = pick(prLinesByPR,r.ID,txt(r.Receive_No)).map(function(x){ return {product:txt(x.Product),rec:num(x.Received_Qty)}; });
 			rl.forEach(function(x){ lines.forEach(function(l){ if(l.product===x.product){ l.recv+=x.rec; } }); });
 			var o = {no:txt(r.Receive_No),po:txt(p.PO_Number),vendor:vendor,date:parseDate(r.Receive_Date),wh:txt(r.Warehouse)||"Unassigned",
 				qty:rl.reduce(function(a,b){return a+b.rec;},0)};
@@ -135,7 +137,7 @@ function render(){
 		["Avg lead time",(lead.length?lt/lead.length:0).toFixed(1)+" days","PO → first receive",COL.mut],
 		["Overdue POs",over,"Past expected date",COL.red]
 	];
-	$("kpis").innerHTML = K.map(function(k){ return '<div class="kpi" style="border-left-color:'+k[3]+'"><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div>'; }).join("");
+	$("kpis").innerHTML = K.map(function(k){ return '<div class="kpi" style="--c:'+k[3]+'"><div class="ico">'+({"Total POs":"🧾","PO value":"💰","Received value":"✅","Pending value":"⏳","Purchase receives":"📦","Fulfilment":"📈","Avg lead time":"🕒","Overdue POs":"⚠️"}[k[0]])+'</div><div><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div></div>'; }).join("");
 
 	// donut: PO status
 	draw("chStatus",{chart:{type:"donut",height:280},series:[cnt("Received"),cnt("Partially Received"),cnt("Not Received")],
