@@ -30,19 +30,107 @@
   <div id="dashboard" style="display:none">
     <section class="kpis" id="kpis" aria-label="Key performance indicators"></section>
     <section class="grid">
-      <div class="card c4 card-donut"><h3><i>◔</i>PO status</h3><div id="chStatus" class="chart-host chart-donut"></div></div>
-      <div class="card c4 card-donut"><h3><i>◔</i>Receives by warehouse</h3><div id="chWh" class="chart-host chart-donut"></div></div>
-      <div class="card c4 card-radial"><h3><i>◎</i>Overall fulfilment</h3><div id="chRadial" class="chart-host chart-radial"></div></div>
-      <div class="card c8 card-line"><h3><i>↗</i>Monthly trend – PO value vs received value</h3><div id="chMonthLine" class="chart-host chart-line"></div></div>
-      <div class="card c4 card-line"><h3><i>▤</i>Monthly PO &amp; PR count</h3><div id="chMonthCnt" class="chart-host chart-line"></div></div>
-      <div class="card c6 card-bar"><h3><i>▥</i>Top vendors by PO value</h3><div id="chVendor" class="chart-host"></div></div>
-      <div class="card c6 card-bar"><h3><i>▥</i>Vendor fulfilment %</h3><div id="chVendorFul" class="chart-host"></div></div>
-      <div class="card c12 card-bar"><h3><i>▦</i>Ordered vs received qty by product</h3><div id="chProd" class="chart-host"></div></div>
-      <div class="card c6 card-table card-warn"><h3><i>⚠</i>Overdue / pending POs</h3><div class="scroll" tabindex="0" role="region" aria-label="Overdue and pending purchase orders"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
-      <div class="card c6 card-table card-ok"><h3><i>✔</i>Recent purchase receives</h3><div class="scroll" tabindex="0" role="region" aria-label="Recent purchase receives"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card c4 card-donut">
+        <h3><i>◔</i><span>PO status</span></h3>
+        <div id="chStatus" class="chart-host chart-donut"></div>
+      </div>
+      <div class="card c4 card-donut">
+        <h3><i>◔</i><span>Receives by warehouse</span></h3>
+        <div id="chWh" class="chart-host chart-donut"></div>
+      </div>
+      <div class="card c4 card-radial">
+        <h3><i>◎</i><span>Overall fulfilment</span></h3>
+        <div id="chRadial" class="chart-host chart-radial"></div>
+      </div>
+
+      <div class="card c12 card-line card-monthly-trend">
+        <div class="card-head-split">
+          <div class="card-title-group">
+            <h3><i>↗</i><span>Monthly trend – PO value vs received value</span></h3>
+            <p class="card-sub" id="monthRange">All available months</p>
+          </div>
+          <div class="inline-legend" aria-label="Series legend">
+            <span class="leg-item"><i class="leg-dot leg-po"></i>PO value</span>
+            <span class="leg-item"><i class="leg-dot leg-rec"></i>Received value</span>
+          </div>
+        </div>
+        <div id="chMonthLine" class="chart-host chart-line"></div>
+        <div id="monthPills" class="month-pills" aria-label="Monthly breakdown"></div>
+      </div>
+
+      <div class="card c6 card-line">
+        <div class="card-head-split">
+          <div class="card-title-group">
+            <h3><i>▤</i><span>Monthly PO &amp; PR count</span></h3>
+            <p class="card-sub" id="monthCntSub">Orders vs goods receipts per month</p>
+          </div>
+        </div>
+        <div id="chMonthCnt" class="chart-host"></div>
+      </div>
+
+      <div class="card c6 card-bar">
+        <div class="card-head-split">
+          <div class="card-title-group">
+            <h3><i>▥</i><span>Top vendors by PO value</span></h3>
+            <p class="card-sub">Highest procurement spend</p>
+          </div>
+        </div>
+        <div id="chVendor" class="chart-host"></div>
+      </div>
+
+      <div class="card c12 card-bar card-products">
+        <div class="card-head-split">
+          <div class="card-title-group">
+            <h3><i>▦</i><span>Ordered vs received qty by product</span></h3>
+            <p class="card-sub" id="prodSub">Dynamic quantity breakdown across active products</p>
+          </div>
+          <div class="prod-summary" id="prodSummary"></div>
+        </div>
+        <div id="chProd" class="chart-host"></div>
+        <div id="prodCards" class="prod-cards" aria-label="Top product fulfilment breakdown"></div>
+      </div>
+
+      <div class="card c6 card-table card-warn">
+        <div class="card-head-split">
+          <h3><i>⚠</i><span>Overdue / pending POs</span></h3>
+          <button id="vAllOver" class="view-all-btn" type="button">View all <span class="count-chip" id="cntOver">0</span></button>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Overdue and pending purchase orders">
+          <table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="card c6 card-table card-ok">
+        <div class="card-head-split">
+          <h3><i>✔</i><span>Recent purchase receives</span></h3>
+          <button id="vAllPR" class="view-all-btn" type="button">View all <span class="count-chip" id="cntPR">0</span></button>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Recent purchase receives">
+          <table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
     </section>
   </div>
 </div>
+
+<dialog id="listModal" class="report-modal" closedby="any" aria-labelledby="modalTitle">
+  <div class="modal-shell">
+    <div class="modal-head">
+      <div>
+        <h1 id="modalTitle" class="modal-title">Records</h1>
+        <p id="modalSub" class="modal-sub"></p>
+      </div>
+      <div class="modal-actions">
+        <span id="modalCount" class="modal-badge">0 records</span>
+        <button id="modalClose" class="modal-close" type="button" aria-label="Close popup">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div id="modalTableWrap" class="scroll modal-scroll" tabindex="0" role="region" aria-label="All records"></div>
+    </div>
+  </div>
+</dialog>
+
 <script src="./script.js"></script>
 </body>
 </html>
