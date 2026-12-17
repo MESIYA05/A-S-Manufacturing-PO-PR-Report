@@ -3,8 +3,10 @@ var REPORTS = {
 	po:     "All_Purchase_Orders",
 	poLine: "PO_Line_Items_SF_Report",
 	pr:     "Purchase_Receive_Report",
-	prLine: "PR_Line_Items_SF_Report"
+	prLine: "PR_Line_Items_SF_Report",
+	vendor: "All_Vendors"
 };
+var VENDOR_COUNT = 0;
 var APP_LINK_NAME = "a-s-manufacturing";
 var APP = null, MODEL = [], PRS = [], charts = {};
 var MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
@@ -62,7 +64,8 @@ async function load(){
 	$("loading").className="loading"; $("loading").textContent="Loading live data from Creator..."; $("loading").style.display="block";
 	try{
 		if(!APP){ APP = APP_LINK_NAME; }
-		var res = await Promise.all([REPORTS.po,REPORTS.poLine,REPORTS.pr,REPORTS.prLine].map(fetchAll));
+		var res = await Promise.all([REPORTS.po,REPORTS.poLine,REPORTS.pr,REPORTS.prLine,REPORTS.vendor].map(fetchAll));
+		VENDOR_COUNT = res[4].length;
 		build(res[0],res[1],res[2],res[3]);
 		$("loading").style.display="none"; $("dashboard").style.display="block";
 		render();
@@ -108,6 +111,7 @@ function filtered(){
 }
 
 /* ---------- charts ---------- */
+window.Apex = {chart:{fontFamily:"Lato, Segoe UI, Arial, sans-serif",toolbar:{show:false},animations:{speed:700}},grid:{borderColor:"#e6ebf4"}};
 function draw(id, opts){
 	if(charts[id]) charts[id].destroy();
 	charts[id] = new ApexCharts($(id), opts); charts[id].render();
@@ -127,29 +131,34 @@ function render(){
 	V.forEach(function(m){ var d = m.prs.map(function(r){return r.date;}).filter(Boolean).sort(function(a,b){return a-b;})[0];
 		if(m.date && d){ lead.push((d-m.date)/864e5); } });
 	lead.forEach(function(x){ lt+=x; });
+	var vendorsInView = {}; V.forEach(function(m){ vendorsInView[m.vendor]=1; });
+	var totalVendors = ($("fVendor").value ? 1 : (VENDOR_COUNT || Object.keys(vendorsInView).length));
 	var K = [
-		["Total POs",V.length,"Purchase orders",COL.pri],
-		["PO value",money(totalVal),"Grand total",COL.pri],
-		["Received value",money(recVal),"Pro-rated by qty",COL.ok],
-		["Pending value",money(totalVal-recVal),"Yet to receive",COL.warn],
-		["Purchase receives",P.length,"Goods receipts",COL.cyan],
-		["Fulfilment",(ordQ?recQ/ordQ*100:0).toFixed(1)+"%",qty(recQ)+" / "+qty(ordQ)+" qty",COL.ok],
-		["Avg lead time",(lead.length?lt/lead.length:0).toFixed(1)+" days","PO → first receive",COL.mut],
-		["Overdue POs",over,"Past expected date",COL.red]
+		["Total Purchase Order",V.length,"Purchase orders",COL.pri,"🧾"],
+		["PO value",money(totalVal),"Grand total",COL.pri,"💰"],
+		["Received value",money(recVal),"Pro-rated by qty",COL.ok,"✅"],
+		["Pending value",money(totalVal-recVal),"Yet to receive",COL.warn,"⏳"],
+		["Total Purchase receives",P.length,"Goods receipt records",COL.cyan,"📦"],
+		["Total Vendors",totalVendors,"Registered suppliers",COL.pri,"🏭"],
+		["Total Purchase Received",cnt("Received"),"POs fully received",COL.ok,"📥"],
+		["Total Partially Received",cnt("Partially Received"),"POs partly received",COL.warn,"🔄"]
 	];
-	$("kpis").innerHTML = K.map(function(k){ return '<div class="kpi" style="--c:'+k[3]+'"><div class="ico">'+({"Total POs":"🧾","PO value":"💰","Received value":"✅","Pending value":"⏳","Purchase receives":"📦","Fulfilment":"📈","Avg lead time":"🕒","Overdue POs":"⚠️"}[k[0]])+'</div><div><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div></div>'; }).join("");
+	$("kpis").innerHTML = K.map(function(k){ return '<div class="kpi" style="--c:'+k[3]+'"><div class="ico">'+k[4]+'</div><div><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div></div>'; }).join("");
 
 	// donut: PO status
-	draw("chStatus",{chart:{type:"donut",height:280},series:[cnt("Received"),cnt("Partially Received"),cnt("Not Received")],
-		labels:["Received","Partially Received","Not Received"],colors:[COL.ok,COL.warn,COL.red],legend:{position:"bottom"},
-		plotOptions:{pie:{donut:{labels:{show:true,total:{show:true,label:"POs"}}}}}});
-	// donut: warehouse
+	var donutOpts = function(h){ return {chart:{type:"donut",height:h},stroke:{width:3,colors:["#fff"]},legend:{position:"bottom",markers:{radius:12}},dataLabels:{enabled:true,dropShadow:{enabled:false}},
+		fill:{type:"gradient",gradient:{shade:"light",type:"vertical",opacityFrom:1,opacityTo:.82}},
+		plotOptions:{pie:{donut:{size:"72%",labels:{show:true,name:{offsetY:-4},value:{fontSize:"26px",fontWeight:700,offsetY:4}}}}}}; };
+	var o1 = donutOpts(290); o1.series=[cnt("Received"),cnt("Partially Received"),cnt("Not Received")]; o1.labels=["Received","Partially Received","Not Received"]; o1.colors=[COL.ok,COL.warn,COL.red];
+	o1.plotOptions.pie.donut.labels.total={show:true,label:"Total POs",color:"#6f7b97"}; draw("chStatus",o1);
 	var wh = groupBy(P,function(r){return r.wh;},function(){return {c:0};},function(o){o.c++;});
-	draw("chWh",{chart:{type:"donut",height:280},series:Object.keys(wh).map(function(k){return wh[k].c;}),labels:Object.keys(wh),legend:{position:"bottom"},
-		noData:{text:"No receives"},plotOptions:{pie:{donut:{labels:{show:true,total:{show:true,label:"Receives"}}}}}});
-	// radial
-	draw("chRadial",{chart:{type:"radialBar",height:280},series:[+(ordQ?recQ/ordQ*100:0).toFixed(1)],labels:["Qty received"],colors:[COL.ok],
-		plotOptions:{radialBar:{hollow:{size:"62%"},dataLabels:{value:{formatter:function(v){return v+"%";}}}}}});
+	var o2 = donutOpts(290); o2.series=Object.keys(wh).map(function(k){return wh[k].c;}); o2.labels=Object.keys(wh); o2.colors=[COL.pri,COL.cyan,"#7b61ff",COL.warn,COL.mut];
+	o2.noData={text:"No receives"}; o2.plotOptions.pie.donut.labels.total={show:true,label:"Receives",color:"#6f7b97"}; draw("chWh",o2);
+	var pctAll = +(ordQ?recQ/ordQ*100:0).toFixed(1);
+	draw("chRadial",{chart:{type:"radialBar",height:290},series:[pctAll],labels:["Qty received"],
+		fill:{type:"gradient",gradient:{shade:"dark",type:"horizontal",gradientToColors:["#7ddaf2"],stops:[0,100]}},colors:[COL.ok],stroke:{lineCap:"round"},
+		plotOptions:{radialBar:{startAngle:-135,endAngle:135,hollow:{size:"62%"},track:{background:"#edf1f8"},
+			dataLabels:{name:{offsetY:22,color:"#6f7b97",fontSize:"13px"},value:{offsetY:-18,fontSize:"30px",fontWeight:700,formatter:function(v){return v+"%";}}}}}});
 
 	// monthly
 	var mo = {};
@@ -157,26 +166,38 @@ function render(){
 	V.forEach(function(m){ if(m.date){ var s=slot(m.date); s.po++; s.pv+=m.total; s.rv+=m.recValue; } });
 	P.forEach(function(r){ if(r.date){ slot(r.date).pr++; } });
 	var keys = Object.keys(mo).sort(), labels = keys.map(function(k){return mo[k].label;});
-	draw("chMonthLine",{chart:{type:"line",height:300,toolbar:{show:false}},stroke:{curve:"smooth",width:3},markers:{size:4},colors:[COL.pri,COL.ok],
+	draw("chMonthLine",{chart:{type:"area",height:310},stroke:{curve:"smooth",width:3},colors:[COL.pri,COL.ok],
+		fill:{type:"gradient",gradient:{shadeIntensity:1,opacityFrom:.4,opacityTo:.02,stops:[0,95]}},markers:{size:4,strokeWidth:2,strokeColors:"#fff"},
 		series:[{name:"PO value",data:keys.map(function(k){return Math.round(mo[k].pv);})},{name:"Received value",data:keys.map(function(k){return Math.round(mo[k].rv);})}],
-		xaxis:{categories:labels},yaxis:{labels:{formatter:function(v){return money(v);}}},legend:{position:"top"},dataLabels:{enabled:false}});
-	draw("chMonthCnt",{chart:{type:"area",height:300,toolbar:{show:false}},stroke:{curve:"smooth",width:2},colors:[COL.pri,COL.cyan],dataLabels:{enabled:false},
-		series:[{name:"POs",data:keys.map(function(k){return mo[k].po;})},{name:"Receives",data:keys.map(function(k){return mo[k].pr;})}],
-		xaxis:{categories:labels},legend:{position:"top"}});
+		xaxis:{categories:labels},yaxis:{labels:{formatter:function(v){return money(v);}}},legend:{position:"top",horizontalAlign:"right"},dataLabels:{enabled:false},tooltip:{shared:true,y:{formatter:money}}});
+	draw("chMonthCnt",{chart:{type:"line",height:310,stacked:false},colors:[COL.pri,COL.cyan],dataLabels:{enabled:true,enabledOnSeries:[0],offsetY:-8,style:{colors:["#1b2540"],fontSize:"11px"},background:{enabled:false}},
+		stroke:{width:[0,4],curve:"smooth"},markers:{size:[0,5],strokeWidth:2,strokeColors:"#fff"},
+		plotOptions:{bar:{columnWidth:"46%",borderRadius:8,dataLabels:{position:"top"}}},
+		fill:{type:["gradient","solid"],gradient:{shade:"light",type:"vertical",gradientToColors:["#8ec5ff"],opacityFrom:1,opacityTo:.85}},
+		series:[{name:"Purchase orders",type:"column",data:keys.map(function(k){return mo[k].po;})},{name:"Receives",type:"line",data:keys.map(function(k){return mo[k].pr;})}],
+		xaxis:{categories:labels},yaxis:{labels:{formatter:function(v){return Math.round(v);}}},legend:{position:"top",horizontalAlign:"right",markers:{radius:12}},grid:{strokeDashArray:4}});
 
 	// vendors
 	var vd = groupBy(V,function(m){return m.vendor;},function(){return {t:0,o:0,r:0};},function(o,m){o.t+=m.total;o.o+=m.ordQty;o.r+=m.recQty;});
 	var vt = Object.keys(vd).sort(function(a,b){return vd[b].t-vd[a].t;}).slice(0,10);
-	draw("chVendor",{chart:{type:"bar",height:320,toolbar:{show:false}},plotOptions:{bar:{horizontal:true,borderRadius:3}},colors:[COL.pri],dataLabels:{enabled:false},
-		series:[{name:"PO value",data:vt.map(function(k){return Math.round(vd[k].t);})}],xaxis:{categories:vt,labels:{formatter:function(v){return money(v);}}}});
-	var vf = Object.keys(vd).filter(function(k){return vd[k].o;}).sort(function(a,b){return vd[b].r/vd[b].o-vd[a].r/vd[a].o;}).slice(0,10);
-	draw("chVendorFul",{chart:{type:"bar",height:320,toolbar:{show:false}},plotOptions:{bar:{horizontal:true,borderRadius:3}},colors:[COL.cyan],
-		series:[{name:"Fulfilment %",data:vf.map(function(k){return +(vd[k].r/vd[k].o*100).toFixed(1);})}],xaxis:{categories:vf,max:100},dataLabels:{enabled:true,formatter:function(v){return v+"%";}}});
+	draw("chVendor",{chart:{type:"bar",height:340},plotOptions:{bar:{horizontal:true,borderRadius:6,borderRadiusApplication:"end",barHeight:"58%",distributed:true}},legend:{show:false},
+		colors:[COL.pri,"#4a90e2","#63a4ea","#7bb7f0","#8ec5ff"],dataLabels:{enabled:true,formatter:money,style:{fontSize:"11px"}},grid:{strokeDashArray:4},
+		fill:{type:"gradient",gradient:{shade:"light",type:"horizontal",opacityFrom:1,opacityTo:.8}},
+		series:[{name:"PO value",data:vt.map(function(k){return Math.round(vd[k].t);})}],xaxis:{categories:vt,labels:{formatter:function(v){return money(v);}}},tooltip:{y:{formatter:money}}});
+	var vf = Object.keys(vd).filter(function(k){return vd[k].o;}).sort(function(a,b){return vd[b].r/vd[b].o-vd[a].r/vd[a].o;}).slice(0,8);
+	var vfv = vf.map(function(k){return +(vd[k].r/vd[k].o*100).toFixed(1);});
+	draw("chVendorFul",{chart:{type:"bar",height:340,stacked:true,stackType:"100%"},plotOptions:{bar:{horizontal:true,borderRadius:8,borderRadiusApplication:"around",barHeight:"46%"}},
+		colors:[COL.ok,"#e7ecf5"],stroke:{width:0},legend:{position:"top",horizontalAlign:"right",markers:{radius:12}},
+		fill:{type:["gradient","solid"],gradient:{shade:"light",type:"horizontal",gradientToColors:["#7ddaf2"],opacityFrom:1,opacityTo:1}},
+		dataLabels:{enabled:true,enabledOnSeries:[0],formatter:function(v,o){return vfv[o.dataPointIndex]+"%";},style:{colors:["#fff"],fontSize:"11px"}},
+		series:[{name:"Received",data:vfv},{name:"Remaining",data:vfv.map(function(x){return +(100-x).toFixed(1);})}],
+		xaxis:{categories:vf,labels:{show:false},axisBorder:{show:false},axisTicks:{show:false}},grid:{show:false},
+		tooltip:{y:{formatter:function(v){return v+"%";}}}});
 
 	// products
 	var pd = {}; V.forEach(function(m){ m.lines.forEach(function(l){ var k=l.product||"-"; pd[k]=pd[k]||{o:0,r:0}; pd[k].o+=l.qty; pd[k].r+=l.recv; }); });
 	var pt = Object.keys(pd).sort(function(a,b){return pd[b].o-pd[a].o;}).slice(0,12);
-	draw("chProd",{chart:{type:"bar",height:320,toolbar:{show:false}},colors:[COL.pri,COL.ok,COL.warn],dataLabels:{enabled:false},legend:{position:"top"},
+	draw("chProd",{chart:{type:"bar",height:340},plotOptions:{bar:{borderRadius:6,columnWidth:"52%"}},grid:{strokeDashArray:4},colors:[COL.pri,COL.ok,COL.warn],dataLabels:{enabled:false},legend:{position:"top"},
 		series:[{name:"Ordered",data:pt.map(function(k){return pd[k].o;})},{name:"Received",data:pt.map(function(k){return pd[k].r;})},
 			{name:"Pending",data:pt.map(function(k){return Math.max(pd[k].o-pd[k].r,0);})}],xaxis:{categories:pt}});
 
