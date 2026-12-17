@@ -1,0 +1,16 @@
+{
+  "service": "CREATOR",
+  "cspDomains": {
+    "script-src": ["https://cdn.jsdelivr.net"],
+    "style-src": [],
+    "connect-src": [],
+    "img-src": [],
+    "font-src": []
+  },
+  "config": [],
+  "modules": {
+    "widgets": [
+      { "location": "creator.dashboard", "url": "/index.html", "name": "PO & PR Report" }
+    ]
+  }
+}
