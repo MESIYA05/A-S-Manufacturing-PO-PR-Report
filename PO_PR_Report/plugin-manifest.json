@@ -1,6 +1,7 @@
 {
   "service": "CREATOR",
   "cspDomains": {
+    "script-src": ["https://cdnjs.cloudflare.com"],
     "connect-src": []
   },
   "config": []
