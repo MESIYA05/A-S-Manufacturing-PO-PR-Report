@@ -2,91 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Purchase Dashboard</title>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
- <script src="https://js.zohostatic.com/creator/widgets/version/2.0/widgetsdk-min.js"></script>
+<title>PO & PR Dashboard</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/2.0/widgetsdk-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-
-<h1>Purchase Orders & Receives Dashboard</h1>
+<header>
+  <h1>Purchase Orders &amp; Receives Dashboard</h1>
+  <div class="filters">
+    <select id="fVendor"><option value="">All vendors</option></select>
+    <select id="fStatus"><option value="">All statuses</option><option>Not Received</option><option>Partially Received</option><option>Received</option></select>
+    <input type="date" id="fFrom"><input type="date" id="fTo">
+    <button id="bReset" class="ghost">Reset</button>
+    <button id="bRefresh">Refresh</button>
+  </div>
+</header>
 <div id="loading" class="loading">Loading live data from Creator...</div>
-<div class="grid" id="dashboard" style="display:none;">
-
-	<div class="card">
-		<h3>Total Purchase Orders</h3>
-		<div class="kpi" id="kpi-total-pos">0</div>
-		<div class="kpi-sub" id="kpi-total-po-value">₹0</div>
-	</div>
-
-	<div class="card">
-		<h3>Total Purchase Receives</h3>
-		<div class="kpi" id="kpi-total-prs">0</div>
-		<div class="kpi-sub">Goods receipt records</div>
-	</div>
-
-	<div class="card">
-		<h3>Avg. Lead Time (PO → PR)</h3>
-		<div class="kpi" id="kpi-lead-time">0 days</div>
-		<div class="kpi-sub">PO date to receive date</div>
-	</div>
-
-	<div class="card">
-		<h3>Overdue POs</h3>
-		<div class="kpi" id="kpi-overdue-count" style="color:var(--red);">0</div>
-		<div class="kpi-sub">Past expected delivery, not received</div>
-	</div>
-
-	<div class="card span-2">
-		<h3>PO Status Breakdown</h3>
-		<canvas id="chart-po-status"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Quantity: Ordered vs Received vs Pending</h3>
-		<canvas id="chart-fulfillment"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Monthly PO Value Trend</h3>
-		<canvas id="chart-monthly-po"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Monthly PR Count Trend</h3>
-		<canvas id="chart-monthly-pr"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Top Vendors by PO Value</h3>
-		<canvas id="chart-vendor-po"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Vendor-wise PR Count</h3>
-		<canvas id="chart-vendor-pr"></canvas>
-	</div>
-
-	<div class="card span-2">
-		<h3>Overdue Purchase Orders</h3>
-		<table id="table-overdue">
-			<thead><tr><th>PO Number</th><th>Vendor</th><th>Expected Date</th><th>Status</th><th>Amount</th></tr></thead>
-			<tbody></tbody>
-		</table>
-	</div>
-
-	<div class="card span-4">
-		<h3>Recent Purchase Orders</h3>
-		<table id="table-recent">
-			<thead><tr><th>PO Number</th><th>Vendor</th><th>PO Date</th><th>Status</th><th>Amount</th></tr></thead>
-			<tbody></tbody>
-		</table>
-	</div>
-
+<div id="dashboard" style="display:none">
+  <section class="kpis" id="kpis"></section>
+  <section class="grid">
+    <div class="card"><h3>PO status</h3><div id="chStatus"></div></div>
+    <div class="card"><h3>Receives by warehouse</h3><div id="chWh"></div></div>
+    <div class="card"><h3>Overall fulfilment</h3><div id="chRadial"></div></div>
+    <div class="card w2"><h3>Monthly trend – PO value vs received value</h3><div id="chMonthLine"></div></div>
+    <div class="card"><h3>Monthly PO &amp; PR count</h3><div id="chMonthCnt"></div></div>
+    <div class="card w2"><h3>Top vendors by PO value</h3><div id="chVendor"></div></div>
+    <div class="card"><h3>Vendor fulfilment %</h3><div id="chVendorFul"></div></div>
+    <div class="card w3"><h3>Ordered vs received qty by product</h3><div id="chProd"></div></div>
+    <div class="card w2"><h3>Overdue / pending POs</h3><div class="scroll"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card w2"><h3>Recent purchase receives</h3><div class="scroll"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
+  </section>
 </div>
-
-
 <script src="./script.js"></script>
 </body>
 </html>
