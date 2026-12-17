@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Purchase Dashboard</title>
+<script src="https://js.zohostatic.com/creator/widgets/version/1.0/widgetsdk-min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<h1>Purchase Orders & Receives Dashboard</h1>
+<div id="loading" class="loading">Loading live data from Creator...</div>
+<div class="grid" id="dashboard" style="display:none;">
+
+	<div class="card">
+		<h3>Total Purchase Orders</h3>
+		<div class="kpi" id="kpi-total-pos">0</div>
+		<div class="kpi-sub" id="kpi-total-po-value">₹0</div>
+	</div>
+
+	<div class="card">
+		<h3>Total Purchase Receives</h3>
+		<div class="kpi" id="kpi-total-prs">0</div>
+		<div class="kpi-sub">Goods receipt records</div>
+	</div>
+
+	<div class="card">
+		<h3>Avg. Lead Time (PO → PR)</h3>
+		<div class="kpi" id="kpi-lead-time">0 days</div>
+		<div class="kpi-sub">PO date to receive date</div>
+	</div>
+
+	<div class="card">
+		<h3>Overdue POs</h3>
+		<div class="kpi" id="kpi-overdue-count" style="color:var(--red);">0</div>
+		<div class="kpi-sub">Past expected delivery, not received</div>
+	</div>
+
+	<div class="card span-2">
+		<h3>PO Status Breakdown</h3>
+		<canvas id="chart-po-status"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Quantity: Ordered vs Received vs Pending</h3>
+		<canvas id="chart-fulfillment"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Monthly PO Value Trend</h3>
+		<canvas id="chart-monthly-po"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Monthly PR Count Trend</h3>
+		<canvas id="chart-monthly-pr"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Top Vendors by PO Value</h3>
+		<canvas id="chart-vendor-po"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Vendor-wise PR Count</h3>
+		<canvas id="chart-vendor-pr"></canvas>
+	</div>
+
+	<div class="card span-2">
+		<h3>Overdue Purchase Orders</h3>
+		<table id="table-overdue">
+			<thead><tr><th>PO Number</th><th>Vendor</th><th>Expected Date</th><th>Status</th><th>Amount</th></tr></thead>
+			<tbody></tbody>
+		</table>
+	</div>
+
+	<div class="card span-4">
+		<h3>Recent Purchase Orders</h3>
+		<table id="table-recent">
+			<thead><tr><th>PO Number</th><th>Vendor</th><th>PO Date</th><th>Status</th><th>Amount</th></tr></thead>
+			<tbody></tbody>
+		</table>
+	</div>
+
+</div>
+
+
+<script src="./script.js"></script>
+</body>
+</html>
