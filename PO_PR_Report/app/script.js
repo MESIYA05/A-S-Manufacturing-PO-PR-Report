@@ -325,15 +325,60 @@ function render(){
 	applySiblingStagger($("kpis"));
 	applySiblingStagger(document.querySelector(".grid"));
 	Array.prototype.forEach.call($("kpis").querySelectorAll("b"),function(el,idx){ countUp(el,+el.dataset.v,K[+el.dataset.f][2],idx*55); });
-	// donut: PO status
-	var donutOpts = function(h, toCols){ return {chart:{type:"donut",height:h,dropShadow:{enabled:true,top:4,left:0,blur:8,opacity:0.14}},stroke:{width:3,colors:["#ffffff"]},legend:{position:"bottom",fontSize:"12px",markers:{width:10,height:10,radius:12},itemMargin:{horizontal:10,vertical:4}},dataLabels:{enabled:true,style:{fontSize:"11px",fontWeight:700},dropShadow:{enabled:false}},
+	// donut: PO status & Receives by warehouse
+	function renderDonutLegend(legId, chartId, labels, series, colors, emptyMsg){
+		var el = $(legId), tot = series.reduce(function(a,b){ return a + b; }, 0);
+		if(!labels.length || !tot){
+			el.innerHTML = '<div class="donut-empty">' + esc(emptyMsg || "No data") + "</div>";
+			return;
+		}
+		el.innerHTML = labels.map(function(lbl, idx){
+			var val = series[idx] || 0, pct = +(tot ? (val / tot * 100) : 0).toFixed(1), col = colors[idx % colors.length];
+			return '<button type="button" class="donut-item" data-lbl="'+esc(lbl)+'" style="--item-c:'+col+';--pill-i:'+idx+'" aria-pressed="false">'+
+				'<div class="donut-item-row">'+
+					'<span class="donut-item-left"><i class="donut-dot" aria-hidden="true"></i><span class="donut-label" title="'+esc(lbl)+'">'+esc(lbl)+'</span></span>'+
+					'<span class="donut-item-right"><span class="donut-count">'+qty(val)+'</span><span class="donut-pct">'+pct+'%</span></span>'+
+				'</div>'+
+				'<div class="donut-bar"><span style="width:'+pct+'%"></span></div>'+
+			'</button>';
+		}).join("");
+		Array.prototype.forEach.call(el.querySelectorAll(".donut-item"), function(btn){
+			btn.onclick = function(){
+				if(!charts[chartId]) return;
+				charts[chartId].toggleSeries(btn.dataset.lbl);
+				var muted = btn.classList.toggle("is-muted");
+				btn.setAttribute("aria-pressed", muted ? "true" : "false");
+			};
+		});
+	}
+
+	var donutOpts = function(h, toCols){ return {chart:{type:"donut",height:h,dropShadow:{enabled:true,top:4,left:0,blur:9,opacity:0.15}},stroke:{width:4,colors:["#ffffff"]},legend:{show:false},dataLabels:{enabled:false},
 		fill:{type:"gradient",gradient:{shade:"light",type:"vertical",shadeIntensity:0.25,gradientToColors:toCols,opacityFrom:1,opacityTo:.88,stops:[0,100]}},
-		plotOptions:{pie:{expandOnClick:true,donut:{size:"72%",labels:{show:true,name:{offsetY:-4,fontSize:"12px",fontWeight:600,color:"#5b6b88"},value:{fontSize:"26px",fontWeight:800,color:"#0f172a",offsetY:4}}}}}}; };
-	var o1 = donutOpts(290,["#34d399","#fbbf24","#f87171"]); o1.series=[cnt("Received"),cnt("Partially Received"),cnt("Not Received")]; o1.labels=["Received","Partially Received","Not Received"]; o1.colors=[COL.ok,COL.warn,COL.red];
-	o1.plotOptions.pie.donut.labels.total={show:true,label:"Total POs",color:"#5b6b88",fontWeight:600}; draw("chStatus",o1);
+		tooltip:{y:{formatter:function(v,ctx){ var s=ctx.globals.seriesTotals.reduce(function(a,b){return a+b;},0); return qty(v) + (s ? " (" + (v/s*100).toFixed(1) + "%)" : ""); }}},
+		plotOptions:{pie:{expandOnClick:true,donut:{size:"68%",labels:{show:true,name:{offsetY:-4,fontSize:"12px",fontWeight:600,color:"#5b6b88"},value:{fontSize:"26px",fontWeight:800,color:"#0f172a",offsetY:4,formatter:function(v){return qty(v);}}}}}}}; };
+
+	var sLabels = ["Received","Partially Received","Not Received"];
+	var sSeries = [cnt("Received"),cnt("Partially Received"),cnt("Not Received")];
+	var sCols = [COL.ok,COL.warn,COL.red];
+	$("statusTotalBadge").textContent = qty(V.length) + " POs";
+	var o1 = donutOpts(215,["#34d399","#fbbf24","#f87171"]); o1.series=sSeries; o1.labels=sLabels; o1.colors=sCols;
+	o1.noData={text:"No purchase orders"};
+	o1.plotOptions.pie.donut.labels.total={show:true,label:"Total POs",color:"#5b6b88",fontWeight:600,formatter:function(w){return qty(w.globals.seriesTotals.reduce(function(a,b){return a+b;},0));}};
+	draw("chStatus",o1);
+	renderDonutLegend("chStatusLeg","chStatus",sLabels,sSeries,sCols,"No purchase orders");
+
 	var wh = groupBy(P,function(r){return r.wh;},function(){return {c:0};},function(o){o.c++;});
-	var o2 = donutOpts(290,["#60a5fa","#22d3ee","#a78bfa","#fbbf24","#cbd5e1"]); o2.series=Object.keys(wh).map(function(k){return wh[k].c;}); o2.labels=Object.keys(wh); o2.colors=[COL.pri,COL.cyan,COL.violet,COL.warn,COL.mut];
-	o2.noData={text:"No receives"}; o2.plotOptions.pie.donut.labels.total={show:true,label:"Receives",color:"#5b6b88",fontWeight:600}; draw("chWh",o2);
+	var whLabels = Object.keys(wh).sort(function(a,b){return wh[b].c-wh[a].c;});
+	var whSeries = whLabels.map(function(k){return wh[k].c;});
+	var whBaseCols = [COL.pri,COL.cyan,COL.violet,COL.warn,COL.ok,COL.mut];
+	var whCols = whLabels.map(function(_,i){return whBaseCols[i % whBaseCols.length];});
+	var whToCols = whLabels.map(function(_,i){var t=["#60a5fa","#22d3ee","#a78bfa","#fbbf24","#34d399","#cbd5e1"]; return t[i % t.length];});
+	$("whTotalBadge").textContent = qty(P.length) + " Receives";
+	var o2 = donutOpts(215,whToCols); o2.series=whSeries; o2.labels=whLabels; o2.colors=whCols;
+	o2.noData={text:"No receives"};
+	o2.plotOptions.pie.donut.labels.total={show:true,label:"Receives",color:"#5b6b88",fontWeight:600,formatter:function(w){return qty(w.globals.seriesTotals.reduce(function(a,b){return a+b;},0));}};
+	draw("chWh",o2);
+	renderDonutLegend("chWhLeg","chWh",whLabels,whSeries,whCols,"No receives");
 	var pctAll = +(ordQ?recQ/ordQ*100:0).toFixed(1);
 	draw("chRadial",{chart:{type:"radialBar",height:290,dropShadow:{enabled:true,top:4,left:0,blur:10,color:"#10b981",opacity:0.2}},series:[pctAll],labels:["Qty received"],
 		fill:{type:"gradient",gradient:{shade:"light",type:"horizontal",gradientToColors:["#06b6d4"],stops:[0,100]}},colors:[COL.ok],stroke:{lineCap:"round"},
