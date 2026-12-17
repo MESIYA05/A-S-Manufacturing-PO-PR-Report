@@ -20,8 +20,6 @@
     <div class="filters" role="search" aria-label="Dashboard filters">
       <select id="fVendor" aria-label="Filter by vendor"><option value="">All vendors</option></select>
       <select id="fStatus" aria-label="Filter by PO status"><option value="">All statuses</option><option>Not Received</option><option>Partially Received</option><option>Received</option></select>
-      <input type="date" id="fFrom" aria-label="From date" title="From date">
-      <input type="date" id="fTo" aria-label="To date" title="To date">
       <button id="bReset" class="ghost" type="button">Reset</button>
       <button id="bRefresh" type="button">Refresh</button>
     </div>
@@ -87,7 +85,6 @@
           <div class="prod-summary" id="prodSummary"></div>
         </div>
         <div id="chProd" class="chart-host"></div>
-        <div id="prodCards" class="prod-cards" aria-label="Top product fulfilment breakdown"></div>
       </div>
 
       <div class="card c6 card-table card-warn">

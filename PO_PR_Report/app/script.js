@@ -229,9 +229,9 @@ function build(po, poLine, pr, prLine){
 	$("fVendor").innerHTML = '<option value="">All vendors</option>' + Object.keys(vs).sort().map(function(v){return "<option>"+esc(v)+"</option>";}).join("");
 }
 function filtered(){
-	var v=$("fVendor").value, s=$("fStatus").value, f=$("fFrom").value?new Date($("fFrom").value):null, t=$("fTo").value?new Date($("fTo").value):null;
+	var v=$("fVendor").value, s=$("fStatus").value;
 	return MODEL.filter(function(m){
-		return (!v||m.vendor===v)&&(!s||m.status===s)&&(!f||(m.date&&m.date>=f))&&(!t||(m.date&&m.date<=t));
+		return (!v||m.vendor===v)&&(!s||m.status===s);
 	});
 }
 
@@ -280,13 +280,13 @@ function groupBy(arr, keyFn, init, addFn){
 	var o = {}; arr.forEach(function(x){ var k=keyFn(x); if(k==null) return; o[k]=o[k]||init(); addFn(o[k],x); }); return o;
 }
 function render(){
-	var fv=$("fVendor").value, fs=$("fStatus").value, ff=$("fFrom").value?new Date($("fFrom").value):null, ft=$("fTo").value?new Date($("fTo").value):null;
-	var noFilters = !fv && !fs && !ff && !ft;
+	var fv=$("fVendor").value, fs=$("fStatus").value;
+	var noFilters = !fv && !fs;
 	var V = filtered(), poIds = {}, poNums = {};
 	V.forEach(function(m){ if(m.id) poIds[m.id]=1; if(m.po) poNums[m.po.toLowerCase()]=1; });
 	var P = PRS.filter(function(r){
 		if(r.matchedPO) return (r.poId && poIds[r.poId]) || (r.po && poNums[r.po.toLowerCase()]);
-		return (!fv || r.vendor===fv) && !fs && (!ff || (r.date && r.date>=ff)) && (!ft || (r.date && r.date<=ft));
+		return (!fv || r.vendor===fv) && !fs;
 	});
 	var extraPRLines = noFilters ? ORPHAN_PR_LINES : [];
 	var totalVal = V.reduce(function(a,b){return a+b.total;},0), recVal = V.reduce(function(a,b){return a+b.recValue;},0);
@@ -464,15 +464,6 @@ function render(){
 		yaxis:{labels:{style:{colors:"#5b6b88"},formatter:qty}},
 		tooltip:{shared:true,intersect:false,y:{formatter:qty}}});
 
-	$("prodCards").innerHTML = pt.slice(0,8).map(function(k,idx){
-		var o = pd[k].o, r = pd[k].r, pnd = Math.max(o-r,0), pct = o ? Math.min(100, +(r/o*100).toFixed(1)) : (r > 0 ? 100 : 0);
-		return '<div class="prod-item" style="--pill-i:'+idx+'">'+
-			'<div class="prod-item-head"><span class="prod-name" title="'+esc(pd[k].label)+'">'+esc(pd[k].label)+'</span><span class="prod-pct">'+pct+'%</span></div>'+
-			'<div class="prod-bar"><span style="width:'+pct+'%"></span></div>'+
-			'<div class="prod-meta"><span>Ord: <b>'+qty(o)+'</b></span><span>Rec: <b>'+qty(r)+'</b></span><span>Pend: <b>'+qty(pnd)+'</b></span></div>'+
-		'</div>';
-	}).join("");
-
 	// tables: show recent 8 records in card, keep full lists for View All popup
 	ALL_OVER = V.filter(function(m){return m.status!=="Received";}).sort(function(a,b){
 		var da = a.date ? a.date.getTime() : 0, db = b.date ? b.date.getTime() : 0;
@@ -574,7 +565,7 @@ function openListModal(type){
 	}
 })();
 
-["fVendor","fStatus","fFrom","fTo"].forEach(function(i){ $(i).addEventListener("change",render); });
-$("bReset").onclick = function(){ ["fVendor","fStatus","fFrom","fTo"].forEach(function(i){$(i).value="";}); render(); };
+["fVendor","fStatus"].forEach(function(i){ $(i).addEventListener("change",render); });
+$("bReset").onclick = function(){ ["fVendor","fStatus"].forEach(function(i){$(i).value="";}); render(); };
 $("bRefresh").onclick = load;
 load();
