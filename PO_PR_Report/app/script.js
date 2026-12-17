@@ -68,7 +68,7 @@ async function load(){
 		VENDOR_COUNT = res[4].length;
 		build(res[0],res[1],res[2],res[3]);
 		$("loading").style.display="none"; $("dashboard").style.display="block";
-		render();
+		setTimeout(function(){ try{ render(); }catch(e){ showError("Render error:\n"+e.message); } },60);
 	}catch(e){ showError("Failed to load live data:\n"+(e && e.message ? e.message : JSON.stringify(e))); }
 }
 
@@ -95,6 +95,7 @@ function build(po, poLine, pr, prLine){
 		var ordQty = lines.reduce(function(a,b){return a+b.qty;},0), recQty = prs.reduce(function(a,b){return a+b.qty;},0);
 		var total = num(p.Grand_Total), ratio = ordQty ? Math.min(recQty/ordQty,1) : 0;
 		var status = txt(p.Status) || (ordQty>0&&recQty>=ordQty ? "Received" : recQty>0 ? "Partially Received" : "Not Received");
+		if(status==="Received") ratio = 1; else if(status==="Not Received") ratio = 0;
 		var exp = parseDate(p.Expected_Delivery_Date);
 		return {po:txt(p.PO_Number),date:parseDate(p.PO_Date),vendor:vendor,status:status,exp:exp,total:total,ordQty:ordQty,recQty:recQty,
 			pend:Math.max(ordQty-recQty,0),ratio:ratio,recValue:total*ratio,lines:lines,prs:prs,
@@ -111,10 +112,24 @@ function filtered(){
 }
 
 /* ---------- charts ---------- */
-window.Apex = {chart:{fontFamily:"Lato, Segoe UI, Arial, sans-serif",toolbar:{show:false},animations:{speed:700}},grid:{borderColor:"#e6ebf4"}};
+function countUp(el, target, fmt){
+	var t0 = null, dur = 1100;
+	function step(t){ if(!t0) t0=t; var p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+		var v = target*e; el.textContent = fmt===String ? Math.round(v) : fmt(v);
+		if(p<1) requestAnimationFrame(step); else el.textContent = fmt===String ? String(target) : fmt(target); }
+	requestAnimationFrame(step);
+}
 function draw(id, opts){
-	if(charts[id]) charts[id].destroy();
-	charts[id] = new ApexCharts($(id), opts); charts[id].render();
+	var el = $(id);
+	if(charts[id]){ try{ charts[id].destroy(); }catch(e){} }
+	opts.chart = opts.chart || {};
+	opts.chart.width = "100%"; opts.chart.fontFamily = "Lato, Segoe UI, Arial, sans-serif"; opts.chart.toolbar = {show:false};
+	opts.chart.animations = {enabled:true,easing:"easeinout",speed:900,animateGradually:{enabled:true,delay:120},dynamicAnimation:{enabled:true,speed:400}};
+	try{
+		charts[id] = new ApexCharts(el, opts);
+		var p = charts[id].render();
+		if(p && p.catch) p.catch(function(e){ el.innerHTML='<div class="cerr">Chart error: '+esc(e && e.message || e)+'</div>'; });
+	}catch(e){ el.innerHTML='<div class="cerr">Chart error: '+esc(e.message)+'</div>'; }
 }
 function groupBy(arr, keyFn, init, addFn){
 	var o = {}; arr.forEach(function(x){ var k=keyFn(x); if(k==null) return; o[k]=o[k]||init(); addFn(o[k],x); }); return o;
@@ -134,17 +149,17 @@ function render(){
 	var vendorsInView = {}; V.forEach(function(m){ vendorsInView[m.vendor]=1; });
 	var totalVendors = ($("fVendor").value ? 1 : (VENDOR_COUNT || Object.keys(vendorsInView).length));
 	var K = [
-		["Total Purchase Order",V.length,"Purchase orders",COL.pri,"🧾"],
-		["PO value",money(totalVal),"Grand total",COL.pri,"💰"],
-		["Received value",money(recVal),"Pro-rated by qty",COL.ok,"✅"],
-		["Pending value",money(totalVal-recVal),"Yet to receive",COL.warn,"⏳"],
-		["Total Purchase receives",P.length,"Goods receipt records",COL.cyan,"📦"],
-		["Total Vendors",totalVendors,"Registered suppliers",COL.pri,"🏭"],
-		["Total Purchase Received",cnt("Received"),"POs fully received",COL.ok,"📥"],
-		["Total Partially Received",cnt("Partially Received"),"POs partly received",COL.warn,"🔄"]
+		["Total Purchase Order",V.length,String,"Purchase orders",COL.pri,"🧾"],
+		["Total Purchase receives",P.length,String,"Goods receipt records",COL.cyan,"📦"],
+		["Total Vendors",totalVendors,String,"Registered suppliers",COL.pri,"🏭"],
+		["Total Purchase Received",cnt("Received"),String,"POs fully received",COL.ok,"📥"],
+		["Total Partially Received",cnt("Partially Received"),String,"POs partly received",COL.warn,"🔄"],
+		["PO value",totalVal,money,"Grand total",COL.pri,"💰"],
+		["Pending value",totalVal-recVal,money,"Yet to receive",COL.red,"⏳"],
+		["Received value",recVal,money,"Based on PO status & qty",COL.ok,"✅"]
 	];
-	$("kpis").innerHTML = K.map(function(k){ return '<div class="kpi" style="--c:'+k[3]+'"><div class="ico">'+k[4]+'</div><div><small>'+k[0]+'</small><b>'+k[1]+'</b><span>'+k[2]+'</span></div></div>'; }).join("");
-
+	$("kpis").innerHTML = K.map(function(k,i){ return '<div class="kpi" style="--c:'+k[4]+';--d:'+(i*70)+'ms"><div class="ico">'+k[5]+'</div><div><small>'+k[0]+'</small><b data-v="'+k[1]+'" data-f="'+i+'">0</b><span>'+k[3]+'</span></div></div>'; }).join("");
+	Array.prototype.forEach.call($("kpis").querySelectorAll("b"),function(el){ countUp(el,+el.dataset.v,K[+el.dataset.f][2]); });
 	// donut: PO status
 	var donutOpts = function(h){ return {chart:{type:"donut",height:h},stroke:{width:3,colors:["#fff"]},legend:{position:"bottom",markers:{radius:12}},dataLabels:{enabled:true,dropShadow:{enabled:false}},
 		fill:{type:"gradient",gradient:{shade:"light",type:"vertical",opacityFrom:1,opacityTo:.82}},
