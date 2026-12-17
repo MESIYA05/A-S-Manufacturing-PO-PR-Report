@@ -27,15 +27,23 @@ function lid(v){
 }
 function num(v){ var n = parseFloat(txt(v).replace(/[^0-9.\-]/g,"")); return isNaN(n) ? 0 : n; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
-function money(n){ return "₹" + Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2}); }
+var AED_SVG = '<svg class="aed-sym" viewBox="0 0 24 24" aria-label="AED" role="img"><path d="M7.5 4.2h5.2a7.8 7.8 0 0 1 0 15.6H7.5V4.2Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M3.5 9.8h10.8M3.5 14.2h10.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>';
+function money(n){ return "AED " + Number(n||0).toLocaleString("en-AE",{maximumFractionDigits:2}); }
+function moneyHtml(n){ return AED_SVG + "<span>" + esc(Number(n||0).toLocaleString("en-AE",{maximumFractionDigits:2})) + "</span>"; }
 function compactMoney(n){
 	var v = Number(n||0), abs = Math.abs(v), s = v < 0 ? "-" : "";
 	if(abs === 0) return "0";
-	if(abs >= 1e6) return s + "₹" + +(abs/1e6).toFixed(1) + "M";
-	if(abs >= 1e3) return s + "₹" + +(abs/1e3).toFixed(1) + "K";
-	return s + "₹" + Math.round(abs);
+	if(abs >= 1e6) return s + "AED " + +(abs/1e6).toFixed(1) + "M";
+	if(abs >= 1e3) return s + "AED " + +(abs/1e3).toFixed(1) + "K";
+	return s + "AED " + Math.round(abs);
 }
-function qty(n){ return Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:3}); }
+function compactMoneyHtml(n){
+	var v = Number(n||0), abs = Math.abs(v), s = v < 0 ? "-" : "";
+	if(abs === 0) return "0";
+	var val = abs >= 1e6 ? (+(abs/1e6).toFixed(1) + "M") : abs >= 1e3 ? (+(abs/1e3).toFixed(1) + "K") : String(Math.round(abs));
+	return (s ? esc(s) : "") + AED_SVG + "<span>" + esc(val) + "</span>";
+}
+function qty(n){ return Number(n||0).toLocaleString("en-AE",{maximumFractionDigits:3}); }
 function parseDate(v){
 	var s = txt(v).trim(); if(!s) return null;
 	var m = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})/);
@@ -243,17 +251,19 @@ function applySiblingStagger(container){
 	});
 }
 function countUp(el, target, fmt, delay){
-	var finalTxt = fmt===String ? String(target) : fmt(target);
-	if(REDUCED_MOTION){ el.textContent = finalTxt; return; }
+	var isHtml = fmt === moneyHtml;
+	var finalVal = fmt===String ? String(target) : fmt(target);
+	function setOut(val){ if(isHtml) el.innerHTML = val; else el.textContent = val; }
+	if(REDUCED_MOTION){ setOut(finalVal); return; }
 	var t0 = null, dur = 1150, card = el.closest(".kpi");
 	function start(){
 		function step(t){
 			if(!t0) t0=t;
 			var p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,4);
 			var v = target*e;
-			el.textContent = fmt===String ? Math.round(v) : fmt(v);
+			setOut(fmt===String ? Math.round(v) : fmt(v));
 			if(p<1) requestAnimationFrame(step);
-			else { el.textContent = finalTxt; if(card) card.classList.add("kpi-done"); }
+			else { setOut(finalVal); if(card) card.classList.add("kpi-done"); }
 		}
 		requestAnimationFrame(step);
 	}
@@ -317,9 +327,9 @@ function render(){
 		["Total Vendors",totalVendors,String,"Registered suppliers",COL.indigo,"🏭"],
 		["Total Purchase Received",cnt("Received"),String,"POs fully received",COL.ok,"📥"],
 		["Total Partially Received",cnt("Partially Received"),String,"POs partly received",COL.warn,"🔄"],
-		["PO value",totalVal,money,"Grand total",COL.violet,"💰"],
-		["Pending value",totalVal-recVal,money,"Yet to receive",COL.red,"⏳"],
-		["Received value",recVal,money,"Based on PO status & qty",COL.ok,"✅"]
+		["PO value",totalVal,moneyHtml,"Grand total",COL.violet,"💰"],
+		["Pending value",totalVal-recVal,moneyHtml,"Yet to receive",COL.red,"⏳"],
+		["Received value",recVal,moneyHtml,"Based on PO status & qty",COL.ok,"✅"]
 	];
 	$("kpis").innerHTML = K.map(function(k,i){ return '<div class="kpi" style="--c:'+k[4]+';--d:'+(i*65)+'ms"><div class="ico">'+k[5]+'</div><div class="kpi-body"><small>'+k[0]+'</small><b data-v="'+k[1]+'" data-f="'+i+'">0</b><span>'+k[3]+'</span></div></div>'; }).join("");
 	applySiblingStagger($("kpis"));
@@ -328,6 +338,7 @@ function render(){
 	// donut: PO status & Receives by warehouse
 	function renderDonutLegend(legId, chartId, labels, series, colors, emptyMsg){
 		var el = $(legId), tot = series.reduce(function(a,b){ return a + b; }, 0);
+		el.className = "donut-legend" + (labels.length === 1 ? " is-single" : labels.length === 2 ? " is-two" : "");
 		if(!labels.length || !tot){
 			el.innerHTML = '<div class="donut-empty">' + esc(emptyMsg || "No data") + "</div>";
 			return;
@@ -335,11 +346,8 @@ function render(){
 		el.innerHTML = labels.map(function(lbl, idx){
 			var val = series[idx] || 0, pct = +(tot ? (val / tot * 100) : 0).toFixed(1), col = colors[idx % colors.length];
 			return '<button type="button" class="donut-item" data-lbl="'+esc(lbl)+'" style="--item-c:'+col+';--pill-i:'+idx+'" aria-pressed="false">'+
-				'<div class="donut-item-row">'+
-					'<span class="donut-item-left"><i class="donut-dot" aria-hidden="true"></i><span class="donut-label" title="'+esc(lbl)+'">'+esc(lbl)+'</span></span>'+
-					'<span class="donut-item-right"><span class="donut-count">'+qty(val)+'</span><span class="donut-pct">'+pct+'%</span></span>'+
-				'</div>'+
-				'<div class="donut-bar"><span style="width:'+pct+'%"></span></div>'+
+				'<span class="donut-item-left"><i class="donut-dot" aria-hidden="true"></i><span class="donut-label" title="'+esc(lbl)+'">'+esc(lbl)+'</span></span>'+
+				'<div class="donut-item-metrics"><span class="donut-count">'+qty(val)+'</span><span class="donut-pct">'+pct+'%</span></div>'+
 			'</button>';
 		}).join("");
 		Array.prototype.forEach.call(el.querySelectorAll(".donut-item"), function(btn){
@@ -352,35 +360,37 @@ function render(){
 		});
 	}
 
-	var donutOpts = function(h, toCols){ return {chart:{type:"donut",height:h,dropShadow:{enabled:true,top:4,left:0,blur:9,opacity:0.15}},stroke:{width:4,colors:["#ffffff"]},legend:{show:false},dataLabels:{enabled:false},
-		fill:{type:"gradient",gradient:{shade:"light",type:"vertical",shadeIntensity:0.25,gradientToColors:toCols,opacityFrom:1,opacityTo:.88,stops:[0,100]}},
+	var donutOpts = function(h, toCols, strokeW){ return {chart:{type:"donut",height:h,dropShadow:{enabled:true,top:4,left:0,blur:9,opacity:0.16}},stroke:{width:strokeW,colors:["#ffffff"]},legend:{show:false},dataLabels:{enabled:false},
+		fill:{type:"gradient",gradient:{shade:"light",type:"vertical",shadeIntensity:0.1,gradientToColors:toCols,opacityFrom:1,opacityTo:0.96,stops:[0,100]}},
 		tooltip:{y:{formatter:function(v,ctx){ var s=ctx.globals.seriesTotals.reduce(function(a,b){return a+b;},0); return qty(v) + (s ? " (" + (v/s*100).toFixed(1) + "%)" : ""); }}},
-		plotOptions:{pie:{expandOnClick:true,donut:{size:"68%",labels:{show:true,name:{offsetY:-4,fontSize:"12px",fontWeight:600,color:"#5b6b88"},value:{fontSize:"26px",fontWeight:800,color:"#0f172a",offsetY:4,formatter:function(v){return qty(v);}}}}}}}; };
+		plotOptions:{pie:{expandOnClick:true,donut:{size:"70%",labels:{show:true,name:{offsetY:-4,fontSize:"12px",fontWeight:600,color:"#5b6b88"},value:{fontSize:"26px",fontWeight:800,color:"#0f172a",offsetY:4,formatter:function(v){return qty(v);}}}}}}}; };
 
 	var sLabels = ["Received","Partially Received","Not Received"];
 	var sSeries = [cnt("Received"),cnt("Partially Received"),cnt("Not Received")];
-	var sCols = [COL.ok,COL.warn,COL.red];
+	var sCols = ["#00c864","#ff9f0a","#ff2d46"];
+	var sActiveSlices = sSeries.filter(function(x){return x>0;}).length;
 	$("statusTotalBadge").textContent = qty(V.length) + " POs";
-	var o1 = donutOpts(215,["#34d399","#fbbf24","#f87171"]); o1.series=sSeries; o1.labels=sLabels; o1.colors=sCols;
+	var o1 = donutOpts(198,["#14eb82","#ffc425","#ff5e73"], sActiveSlices > 1 ? 3 : 0); o1.series=sSeries; o1.labels=sLabels; o1.colors=sCols;
 	o1.noData={text:"No purchase orders"};
 	o1.plotOptions.pie.donut.labels.total={show:true,label:"Total POs",color:"#5b6b88",fontWeight:600,formatter:function(w){return qty(w.globals.seriesTotals.reduce(function(a,b){return a+b;},0));}};
 	draw("chStatus",o1);
-	renderDonutLegend("chStatusLeg","chStatus",sLabels,sSeries,sCols,"No purchase orders");
+	renderDonutLegend("legStatus","chStatus",sLabels,sSeries,sCols,"No purchase orders");
 
 	var wh = groupBy(P,function(r){return r.wh;},function(){return {c:0};},function(o){o.c++;});
 	var whLabels = Object.keys(wh).sort(function(a,b){return wh[b].c-wh[a].c;});
 	var whSeries = whLabels.map(function(k){return wh[k].c;});
-	var whBaseCols = [COL.pri,COL.cyan,COL.violet,COL.warn,COL.ok,COL.mut];
+	var whBaseCols = ["#2563eb","#06b6d4","#7c3aed","#ff9f0a","#00c864","#64748b"];
 	var whCols = whLabels.map(function(_,i){return whBaseCols[i % whBaseCols.length];});
-	var whToCols = whLabels.map(function(_,i){var t=["#60a5fa","#22d3ee","#a78bfa","#fbbf24","#34d399","#cbd5e1"]; return t[i % t.length];});
+	var whToCols = whLabels.map(function(_,i){var t=["#3b82f6","#22d3ee","#a78bfa","#ffc425","#14eb82","#94a3b8"]; return t[i % t.length];});
+	var whActiveSlices = whSeries.filter(function(x){return x>0;}).length;
 	$("whTotalBadge").textContent = qty(P.length) + " Receives";
-	var o2 = donutOpts(215,whToCols); o2.series=whSeries; o2.labels=whLabels; o2.colors=whCols;
+	var o2 = donutOpts(198,whToCols, whActiveSlices > 1 ? 3 : 0); o2.series=whSeries; o2.labels=whLabels; o2.colors=whCols;
 	o2.noData={text:"No receives"};
 	o2.plotOptions.pie.donut.labels.total={show:true,label:"Receives",color:"#5b6b88",fontWeight:600,formatter:function(w){return qty(w.globals.seriesTotals.reduce(function(a,b){return a+b;},0));}};
 	draw("chWh",o2);
-	renderDonutLegend("chWhLeg","chWh",whLabels,whSeries,whCols,"No receives");
+	renderDonutLegend("legWh","chWh",whLabels,whSeries,whCols,"No receives");
 	var pctAll = +(ordQ?recQ/ordQ*100:0).toFixed(1);
-	draw("chRadial",{chart:{type:"radialBar",height:290,dropShadow:{enabled:true,top:4,left:0,blur:10,color:"#10b981",opacity:0.2}},series:[pctAll],labels:["Qty received"],
+	draw("chRadial",{chart:{type:"radialBar",height:260,dropShadow:{enabled:true,top:4,left:0,blur:10,color:"#10b981",opacity:0.2}},series:[pctAll],labels:["Qty received"],
 		fill:{type:"gradient",gradient:{shade:"light",type:"horizontal",gradientToColors:["#06b6d4"],stops:[0,100]}},colors:[COL.ok],stroke:{lineCap:"round"},
 		plotOptions:{radialBar:{startAngle:-135,endAngle:135,hollow:{size:"64%"},track:{background:"#e8effa",strokeWidth:"92%"},
 			dataLabels:{name:{offsetY:24,color:"#5b6b88",fontSize:"13px",fontWeight:600},value:{offsetY:-16,fontSize:"32px",fontWeight:800,color:"#0f172a",formatter:function(v){return v+"%";}}}}}});
@@ -423,7 +433,7 @@ function render(){
 
 	$("monthPills").innerHTML = keys.length ? keys.map(function(k,idx){
 		var item = mo[k];
-		return '<div class="month-pill" style="--pill-i:'+idx+'"><span class="mp-label">'+esc(labels[idx])+'</span><span class="mp-po" title="PO value: '+esc(money(item.pv))+'">'+esc(compactMoney(item.pv))+'</span><span class="mp-rec" title="Received value: '+esc(money(item.rv))+'">Rec: '+esc(compactMoney(item.rv))+'</span></div>';
+		return '<div class="month-pill" style="--pill-i:'+idx+'"><span class="mp-label">'+esc(labels[idx])+'</span><span class="mp-po" title="PO value: '+esc(money(item.pv))+'">'+compactMoneyHtml(item.pv)+'</span><span class="mp-rec" title="Received value: '+esc(money(item.rv))+'">Rec: '+compactMoneyHtml(item.rv)+'</span></div>';
 	}).join("") : "";
 
 	// Monthly PO & PR count (clear grouped columns)
