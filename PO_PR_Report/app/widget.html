@@ -2,37 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>PO & PR Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PO &amp; PR Dashboard</title>
 <script src="https://js.zohostatic.com/creator/widgets/version/2.0/widgetsdk-min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.1/apexcharts.min.js"></script>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header>
-  <div><h1>Purchase Orders &amp; Receives</h1><p>Procurement overview · live from Zoho Creator</p></div>
-  <div class="filters">
-    <select id="fVendor"><option value="">All vendors</option></select>
-    <select id="fStatus"><option value="">All statuses</option><option>Not Received</option><option>Partially Received</option><option>Received</option></select>
-    <input type="date" id="fFrom"><input type="date" id="fTo">
-    <button id="bReset" class="ghost">Reset</button>
-    <button id="bRefresh">Refresh</button>
+<div class="ambient-bg" aria-hidden="true"><span></span><span></span><span></span></div>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="brand-badge"><span class="live-dot" aria-hidden="true"></span>Procurement Analytics</div>
+      <h1>Purchase Orders &amp; Receives</h1>
+      <p>Procurement overview · live from Zoho Creator</p>
+    </div>
+    <div class="filters" role="search" aria-label="Dashboard filters">
+      <select id="fVendor" aria-label="Filter by vendor"><option value="">All vendors</option></select>
+      <select id="fStatus" aria-label="Filter by PO status"><option value="">All statuses</option><option>Not Received</option><option>Partially Received</option><option>Received</option></select>
+      <input type="date" id="fFrom" aria-label="From date" title="From date">
+      <input type="date" id="fTo" aria-label="To date" title="To date">
+      <button id="bReset" class="ghost" type="button">Reset</button>
+      <button id="bRefresh" type="button">Refresh</button>
+    </div>
+  </header>
+  <div id="loading" class="loading" role="status" aria-live="polite">Loading live data from Creator...</div>
+  <div id="dashboard" style="display:none">
+    <section class="kpis" id="kpis" aria-label="Key performance indicators"></section>
+    <section class="grid">
+      <div class="card c4 card-donut"><h3><i>◔</i>PO status</h3><div id="chStatus" class="chart-host chart-donut"></div></div>
+      <div class="card c4 card-donut"><h3><i>◔</i>Receives by warehouse</h3><div id="chWh" class="chart-host chart-donut"></div></div>
+      <div class="card c4 card-radial"><h3><i>◎</i>Overall fulfilment</h3><div id="chRadial" class="chart-host chart-radial"></div></div>
+      <div class="card c8 card-line"><h3><i>↗</i>Monthly trend – PO value vs received value</h3><div id="chMonthLine" class="chart-host chart-line"></div></div>
+      <div class="card c4 card-line"><h3><i>▤</i>Monthly PO &amp; PR count</h3><div id="chMonthCnt" class="chart-host chart-line"></div></div>
+      <div class="card c6 card-bar"><h3><i>▥</i>Top vendors by PO value</h3><div id="chVendor" class="chart-host"></div></div>
+      <div class="card c6 card-bar"><h3><i>▥</i>Vendor fulfilment %</h3><div id="chVendorFul" class="chart-host"></div></div>
+      <div class="card c12 card-bar"><h3><i>▦</i>Ordered vs received qty by product</h3><div id="chProd" class="chart-host"></div></div>
+      <div class="card c6 card-table card-warn"><h3><i>⚠</i>Overdue / pending POs</h3><div class="scroll" tabindex="0" role="region" aria-label="Overdue and pending purchase orders"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card c6 card-table card-ok"><h3><i>✔</i>Recent purchase receives</h3><div class="scroll" tabindex="0" role="region" aria-label="Recent purchase receives"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
+    </section>
   </div>
-</header>
-<div id="loading" class="loading">Loading live data from Creator...</div>
-<div id="dashboard" style="display:none">
-  <section class="kpis" id="kpis"></section>
-  <section class="grid">
-    <div class="card c4"><h3><i>◔</i>PO status</h3><div id="chStatus"></div></div>
-    <div class="card c4"><h3><i>◔</i>Receives by warehouse</h3><div id="chWh"></div></div>
-    <div class="card c4"><h3><i>◎</i>Overall fulfilment</h3><div id="chRadial"></div></div>
-    <div class="card c8"><h3><i>↗</i>Monthly trend – PO value vs received value</h3><div id="chMonthLine"></div></div>
-    <div class="card c4"><h3><i>▤</i>Monthly PO &amp; PR count</h3><div id="chMonthCnt"></div></div>
-    <div class="card c6"><h3><i>▥</i>Top vendors by PO value</h3><div id="chVendor"></div></div>
-    <div class="card c6"><h3><i>▥</i>Vendor fulfilment %</h3><div id="chVendorFul"></div></div>
-    <div class="card c12"><h3><i>▦</i>Ordered vs received qty by product</h3><div id="chProd"></div></div>
-    <div class="card c6"><h3><i>⚠</i>Overdue / pending POs</h3><div class="scroll"><table id="tOver"><thead><tr><th>PO</th><th>Vendor</th><th>Expected</th><th>Pending qty</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>
-    <div class="card c6"><h3><i>✔</i>Recent purchase receives</h3><div class="scroll"><table id="tPR"><thead><tr><th>Receive</th><th>PO</th><th>Vendor</th><th>Date</th><th>Qty</th></tr></thead><tbody></tbody></table></div></div>
-  </section>
 </div>
 <script src="./script.js"></script>
 </body>
